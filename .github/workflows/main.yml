@@ -45,7 +45,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
+          ./gradlew signingReport | grep -E "SHA1:|SHA-256:"
       - uses: actions/upload-artifact@v4
         with:
           name: 8-Pool-Android-APK
