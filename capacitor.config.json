@@ -1,0 +1,18 @@
+{
+  "appId": "com.techhub24x.eightpool",
+  "appName": "8 Pool",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "GoogleAuth": {
+      "scopes": [
+        "profile",
+        "email"
+      ],
+      "serverClientId": "123217120348-9e0ticldik2drddep1ubrbsigut7rjf8.apps.googleusercontent.com",
+      "forceCodeForRefreshToken": true
+    }
+  }
+}
