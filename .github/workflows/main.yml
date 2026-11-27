@@ -25,13 +25,15 @@ jobs:
           npm install --legacy-peer-deps
           npx cap add android
 
-      - name: Configure Landscape, Fullscreen, Back Button & Google Auth
+      - name: Configure App Icon, Fullscreen, Back Button & Google Auth
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' "$MANIFEST"
+          python3 -m pip install pillow --break-system-packages --quiet || true
 
           python3 - << 'PY'
-          import json, os, xml.etree.ElementTree as ET
+          import base64, io, json, os, re, xml.etree.ElementTree as ET
+          from PIL import Image, ImageDraw
 
           cfg = json.load(open('capacitor.config.json'))
           cid = cfg.get('plugins', {}).get('GoogleAuth', {}).get('serverClientId', '')
@@ -62,6 +64,30 @@ jobs:
                               it = ET.SubElement(style, 'item', {'name': k})
                               it.text = v
               st.write(styles_path, encoding='utf-8', xml_declaration=True)
+
+          html = open('index.html', 'r', encoding='utf-8').read()
+          m = re.search(r'DEFAULT_PROFILE_PIC\s*=\s*"data:image/[^;]+;base64,([^"]+)"', html)
+          if m:
+              src = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert('RGBA')
+              bg_xml = 'android/app/src/main/res/values/ic_launcher_background.xml'
+              with open(bg_xml, 'w', encoding='utf-8') as f:
+                  f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0057E7</color>\n</resources>\n')
+              densities = [('mdpi', 48, 108), ('hdpi', 72, 162), ('xhdpi', 96, 216), ('xxhdpi', 144, 324), ('xxxhdpi', 192, 432)]
+              for d, sz, fg_sz in densities:
+                  mdir = f'android/app/src/main/res/mipmap-{d}'
+                  os.makedirs(mdir, exist_ok=True)
+                  sq = src.resize((sz, sz), Image.Resampling.LANCZOS)
+                  sq.save(f'{mdir}/ic_launcher.png')
+                  mask = Image.new('L', (sz, sz), 0)
+                  ImageDraw.Draw(mask).ellipse((0, 0, sz, sz), fill=255)
+                  rnd = Image.new('RGBA', (sz, sz), (0, 0, 0, 0))
+                  rnd.paste(sq, (0, 0), mask)
+                  rnd.save(f'{mdir}/ic_launcher_round.png')
+                  fg = Image.new('RGBA', (fg_sz, fg_sz), (0, 87, 231, 255))
+                  inner = int(fg_sz * 0.68)
+                  off = (fg_sz - inner) // 2
+                  fg.paste(src.resize((inner, inner), Image.Resampling.LANCZOS), (off, off))
+                  fg.save(f'{mdir}/ic_launcher_foreground.png')
           PY
 
           cat << 'JAVA' > android/app/src/main/java/com/techhub24x/eightpool/MainActivity.java
